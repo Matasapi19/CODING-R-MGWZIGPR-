@@ -1,5 +1,5 @@
 # ============================================================================
-# MGWZIGPR - SKRIP FINAL REVISI CAUCHY
+# MGWZIGPR - SKRIP FINAL REVISI CAUCHY (R 4.5.1, base R)
 # ============================================================================
 rm(list = ls())
 library(parallel)
@@ -97,7 +97,7 @@ bhhh_maks <- function(theta, f_ll, f_k, lower, upper, maxit = 20, tol = 1e-8) {
   list(par = theta, ll = ll, konv = konv)
 }
 
-# Objektif lokal berbobot, Pers. (obj_local); theta = (beta_l, gamma_l)
+# Objektif lokal berbobot, Pers. (log_likelihood); theta = (beta_l, gamma_l)
 lokal_fun <- function(wi, off_g, off_b, Xl, y, phi, zi) {
   pl <- ncol(Xl); ib <- seq_len(pl); ig <- pl + ib
   eb <- function(t) off_b + drop(Xl %*% t[ib])
@@ -116,7 +116,7 @@ global_fun <- function(Xg, lok_g, lok_b, y, zi) {
        cbind(if (pg) s$mu * Xg, if (zi && pg) s$p * Xg, s$phi) })
 }
 
-# Estimator umum: Xl tanpa kolom -> model global (GP/ZIGP); Xg tanpa kolom -> GWGP/GWZIGP
+# Algoritma 1 naskah (M = 100); Xl kosong -> GP/ZIGP, Xg kosong -> GWGP/GWZIGP
 fit_model <- function(W, Xg, Xl, y, init, zi, max_iter = 100, eps = 1e-6) {
   n <- length(y); pg <- ncol(Xg); pl <- ncol(Xl)
   ke_mat <- function(v) if (is.matrix(v)) v else matrix(v, n, pl, byrow = TRUE)
@@ -167,7 +167,7 @@ trace_hat <- function(W, X) {
   }
   tr
 }
-# EDF = (1 + zi) * (p_global + tr(S_lokal)) + 1 (dispersi)
+# EDF aproksimasi = (1 + zi) * (p_global + tr(S_lokal)) + 1
 hitung_edf <- function(W, Xg, Xl, zi) (1 + zi) * (ncol(Xg) + if (ncol(Xl) > 0) trace_hat(W, Xl) else 0) + 1
 hitung_ic  <- function(ll, edf, n) {
   aic <- -2 * ll + 2 * edf
@@ -175,7 +175,7 @@ hitung_ic  <- function(ll, edf, n) {
     AICc = if (n - edf - 1 > 0) aic + 2 * edf * (edf + 1) / (n - edf - 1) else NA_real_)
 }
 
-# Pemilihan bandwidth (AICc minimum); grid ditelusuri dari h terbesar dengan warm start
+# Pilih h dengan AICc minimum (AICc NA dikeluarkan); batas = h di salah satu ujung grid
 pilih_bw <- function(Xg, Xl, y, d, grid, zi, init, eps = 1e-6) {
   grid <- sort(grid, decreasing = TRUE); tab <- NULL; fits <- list(); ini <- init
   for (k in seq_along(grid)) {
@@ -245,7 +245,7 @@ tab_banding <- do.call(rbind, lapply(names(hasil), function(nm) {
              ObservedZeros = sum(y == 0), Konvergen = h$fit$konvergen, BatasGrid = h$batas)
 }))
 tab_banding$dAICc <- tab_banding$AICc - min(tab_banding$AICc, na.rm = TRUE)
-judul("TABEL: PERBANDINGAN MODEL (Tabel 4/5 naskah)")
+judul("TABEL: PERBANDINGAN MODEL (Tabel 2 naskah)")
 print(tab_banding, digits = 4, row.names = FALSE)
 if (any(tab_banding$BatasGrid)) cat("PERINGATAN: ada model yang memilih bandwidth di batas grid.\n")
 waktu(t0)
@@ -298,7 +298,7 @@ f_jauh <- f_utama
 f_jauh$bg <- f_jauh$bg + 0.3; f_jauh$gg <- f_jauh$gg + 0.3
 f_jauh$bl <- f_jauh$bl + 0.3; f_jauh$gl <- f_jauh$gl + 0.3; f_jauh$phi <- 1.5 * f_jauh$phi + 0.1
 tab_score <- rbind(verif(f_utama, "Optimum"), verif(f_jauh, "Jauh dari optimum"))
-judul("TABEL: VERIFIKASI SCORE ANALITIK (Tabel 8 naskah)")
+judul("TABEL: VERIFIKASI SCORE ANALITIK (Tabel 7 naskah)")
 print(tab_score, digits = 4, row.names = FALSE)
 cat(sprintf("Maks AbsDiff = %.2e | Maks RelErr = %.2e\n", max(tab_score$AbsDiff), max(tab_score$RelErr)))
 waktu(t0)
@@ -319,7 +319,7 @@ tab_lokal <- data.frame(Koefisien = c("beta_X1", "beta_X3", "gamma_X1", "gamma_X
                         EstMin = apply(E_lok, 2, min), EstMax = apply(E_lok, 2, max),
                         Korelasi = suppressWarnings(diag(cor(T_lok, E_lok))),
                         RMSE = sqrt(colMeans((E_lok - T_lok)^2)))
-judul("TABEL: KOEFISIEN LOKAL MGWZIGPR vs FUNGSI SEBENARNYA")
+judul("TABEL: KOEFISIEN LOKAL MGWZIGPR vs FUNGSI SEBENARNYA (Tabel 4 naskah)")
 print(tab_lokal, digits = 4, row.names = FALSE)
 
 # ============================================================================
@@ -357,12 +357,12 @@ tab_oos <- do.call(rbind, lapply(MODEL$nama, function(nm) {
              TestPLL = sum(log_prob(pr$eta_g, pr$eta_b, h$fit$phi, y[te], h$fit$zi)),
              TestMAE = mean(abs(y[te] - (1 - p) * mu)))
 }))
-judul(paste0("TABEL: OUT-OF-SAMPLE (latih = ", length(tr), ", uji = ", length(te), ")"))
+judul(paste0("TABEL: OUT-OF-SAMPLE (Tabel 5 naskah; latih = ", length(tr), ", uji = ", length(te), ")"))
 print(tab_oos, digits = 4, row.names = FALSE)
 waktu(t0)
 
 # ============================================================================
-# BAGIAN 6. SIMULASI BERULANG
+# BAGIAN 6. SIMULASI BERULANG (Tabel 8-9 naskah)
 # ============================================================================
 t0 <- Sys.time()
 sim_rep <- function(s, r) {
@@ -385,9 +385,10 @@ if (N_CORES > 1) {
   sim <- parLapply(cl, seq_len(nrow(tugas)), jalan); stopCluster(cl)
 } else sim <- lapply(seq_len(nrow(tugas)), jalan)
 
+# Semua replikasi berhasil dipakai, termasuk yang tidak konvergen
 for (s in names(SKENARIO)) {
   rs <- Filter(function(x) x$s == s, sim); ok <- Filter(function(x) !x$gagal, rs)
-  judul(paste0("TABEL: SIMULASI BERULANG - ", s, " (", length(ok), "/", length(rs), " replikasi berhasil)"))
+  judul(paste0("TABEL: SIMULASI BERULANG (Tabel 8-9 naskah) - ", s, " (", length(ok), "/", length(rs), " replikasi berhasil)"))
   if (!length(ok)) next
   E <- do.call(rbind, lapply(ok, `[[`, "est")); Tt <- do.call(rbind, lapply(ok, `[[`, "true"))
   print(data.frame(Parameter = c(paste0("beta_", cn), paste0("gamma_", cn), "phi"),
@@ -397,7 +398,7 @@ for (s in names(SKENARIO)) {
                    MeanRMSE = colMeans(do.call(rbind, lapply(ok, `[[`, "lok_rmse"))),
                    MeanKorelasi = colMeans(do.call(rbind, lapply(ok, `[[`, "lok_cor")), na.rm = TRUE)),
         digits = 4, row.names = FALSE)
-  cat(sprintf("Konvergen = %.0f%% | h di batas grid = %.0f%% | AICc MGWZIGPR < AICc ZIGP = %.0f%%\n",
+  cat(sprintf("Konvergen = %.0f%% | h di batas grid (h = 2 atau h = 10) = %.0f%% | AICc MGWZIGPR < AICc ZIGP = %.0f%%\n",
               100 * mean(sapply(ok, `[[`, "konv")), 100 * mean(sapply(ok, `[[`, "batas")),
               100 * mean(sapply(ok, `[[`, "lebih_baik"))))
 }
