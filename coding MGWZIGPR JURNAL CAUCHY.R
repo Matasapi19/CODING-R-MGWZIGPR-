@@ -404,5 +404,47 @@ for (s in names(SKENARIO)) {
 }
 waktu(t0)
 
+
+# ============================================================================
+# BAGIAN 7. GAMBAR NASKAH (Gambar 1: permukaan koefisien lokal; Gambar 2: AICc vs h)
+# ============================================================================
+set.seed(SEED_DATA); co <- cbind(runif(n, 0, 10), runif(n, 0, 10))   # koordinat sama dengan gen_data
+T_lok <- cbind(dat$bl, dat$gl); E_lok <- cbind(f_utama$bl, f_utama$gl)
+nm  <- c(expression(beta[1]), expression(beta[3]), expression(gamma[1]), expression(gamma[3]))
+pal <- colorRampPalette(c("#FFF5F0", "#FB6A4A", "#67000D"))(100)
+pdf("fig_local_surfaces.pdf", width = 6.7, height = 4.0, family = "Times", pointsize = 11)
+layout(rbind(matrix(1:8, 2), 9:12), heights = c(1, 1, 0.34)); par(oma = c(0, 2.2, 0, 0))
+for (k in 1:4) {
+  lim <- range(c(T_lok[, k], E_lok[, k]))
+  idx <- function(v) pmax(1, pmin(100, round(1 + 99 * (v - lim[1]) / diff(lim))))
+  for (r in 1:2) {
+    v <- if (r == 1) T_lok[, k] else E_lok[, k]
+    par(mar = c(1.6, 1.6, if (r == 1) 1.8 else 0.6, 0.4), mgp = c(1.2, 0.3, 0), tcl = -0.2)
+    plot(co, pch = 21, bg = pal[idx(v)], cex = 1, lwd = 0.4, xlim = c(0, 10), ylim = c(0, 10),
+         xlab = "", ylab = "", asp = 1, axes = FALSE)
+    box(); axis(1, at = c(0, 5, 10), cex.axis = 0.9); axis(2, at = c(0, 5, 10), cex.axis = 0.9, las = 1)
+    if (r == 1) mtext(nm[k], side = 3, line = 0.3, cex = 1.1)
+    if (k == 1) mtext(if (r == 1) "True" else "Estimated", side = 2, line = 1.6, cex = 0.9)
+  }
+}
+for (k in 1:4) {
+  lim <- range(c(T_lok[, k], E_lok[, k])); br <- seq(lim[1], lim[2], length = 101)
+  par(mar = c(1.8, 1.6, 0.3, 0.4), mgp = c(1, 0.25, 0), tcl = -0.2)
+  plot(NA, xlim = lim, ylim = c(0, 1), xaxs = "i", yaxs = "i", axes = FALSE, xlab = "", ylab = "")
+  rect(br[-101], 0, br[-1], 1, col = pal, border = pal); box(); axis(1, at = pretty(lim, 3), cex.axis = 0.9)
+}
+dev.off()
+
+tb <- hasil$MGWZIGPR$tab[order(hasil$MGWZIGPR$tab$h), ]
+pdf("fig_aicc_bandwidth.pdf", width = 4.5, height = 3.0, family = "Times", pointsize = 10)
+par(mar = c(3, 3.3, 0.6, 0.6), mgp = c(1.9, 0.4, 0), tcl = -0.25, las = 1)
+plot(tb$h, tb$AICc, type = "b", pch = 21, bg = "white", col = "#A50F15", log = "x", xaxt = "n",
+     xlab = expression("Bandwidth " * italic(h) * " (log scale)"), ylab = "AICc")
+axis(1, at = tb$h, labels = tb$h, cex.axis = 0.8)
+abline(h = min(tb$AICc) + 2, lty = 2, col = "gray40")
+points(h_opt, min(tb$AICc), pch = 19, cex = 1.2, col = "#A50F15")
+text(h_opt, min(tb$AICc) + 4.8, expression(italic(h) == 8))
+dev.off()
+
 judul("SESSION INFO")
 print(sessionInfo())
